@@ -1,0 +1,1618 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TaskFlow — Kanban Board</title>
+<style>
+  :root {
+    --bg: #0f0f11;
+    --surface: #1a1a1f;
+    --surface2: #222228;
+    --surface3: #2a2a32;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8e8ed;
+    --text2: #9898a8;
+    --text3: #5a5a70;
+    --accent: #6c63ff;
+    --accent2: #8b83ff;
+    --accent-dim: rgba(108,99,255,0.15);
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --blue: #3b82f6;
+    --pink: #ec4899;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --shadow: 0 2px 12px rgba(0,0,0,0.4);
+    --shadow-drag: 0 12px 40px rgba(0,0,0,0.6);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* AUTH */
+  #auth-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at 50% 0%, rgba(108,99,255,0.12) 0%, transparent 60%), var(--bg);
+  }
+
+  .auth-card {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 16px;
+    padding: 40px;
+    width: 100%;
+    max-width: 380px;
+  }
+
+  .auth-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 32px;
+  }
+
+  .auth-logo-icon {
+    width: 36px;
+    height: 36px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .auth-logo-icon svg { width: 20px; height: 20px; fill: white; }
+
+  .auth-logo-text {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+
+  .auth-tabs {
+    display: flex;
+    background: var(--surface2);
+    border-radius: var(--radius-sm);
+    padding: 3px;
+    margin-bottom: 24px;
+  }
+
+  .auth-tab {
+    flex: 1;
+    padding: 8px;
+    border: none;
+    background: transparent;
+    color: var(--text2);
+    font-size: 14px;
+    font-weight: 500;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .auth-tab.active {
+    background: var(--surface3);
+    color: var(--text);
+  }
+
+  .auth-field {
+    margin-bottom: 14px;
+  }
+
+  .auth-field label {
+    display: block;
+    font-size: 13px;
+    color: var(--text2);
+    margin-bottom: 6px;
+  }
+
+  .auth-field input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 14px;
+    padding: 10px 12px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .auth-field input:focus { border-color: var(--accent); }
+
+  .auth-btn {
+    width: 100%;
+    background: var(--accent);
+    border: none;
+    border-radius: var(--radius-sm);
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 11px;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: opacity 0.15s;
+  }
+
+  .auth-btn:hover { opacity: 0.85; }
+  .auth-error { color: var(--red); font-size: 13px; margin-top: 10px; text-align: center; }
+
+  /* APP LAYOUT */
+  #app { display: none; flex-direction: column; height: 100vh; }
+
+  header {
+    height: 52px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    gap: 16px;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 10;
+  }
+
+  .header-logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: -0.3px;
+  }
+
+  .logo-dot {
+    width: 8px;
+    height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+  }
+
+  .board-tabs {
+    display: flex;
+    gap: 4px;
+    flex: 1;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .board-tab {
+    padding: 6px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    color: var(--text2);
+    white-space: nowrap;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+
+  .board-tab:hover { background: var(--surface2); color: var(--text); }
+  .board-tab.active { background: var(--accent-dim); color: var(--accent2); }
+
+  .add-board-btn {
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px dashed var(--border2);
+    background: transparent;
+    color: var(--text3);
+    white-space: nowrap;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+
+  .add-board-btn:hover { color: var(--text2); border-color: var(--accent); }
+
+  .header-user {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  .user-avatar {
+    width: 30px;
+    height: 30px;
+    background: var(--accent);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: white;
+    cursor: pointer;
+  }
+
+  .logout-btn {
+    background: transparent;
+    border: none;
+    color: var(--text3);
+    font-size: 12px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: color 0.15s;
+  }
+
+  .logout-btn:hover { color: var(--text); }
+
+  /* BOARD */
+  .board-area {
+    flex: 1;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 20px;
+  }
+
+  .board-inner {
+    display: flex;
+    gap: 16px;
+    height: 100%;
+    min-width: max-content;
+    align-items: flex-start;
+  }
+
+  /* COLUMN */
+  .column {
+    width: 280px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 112px);
+    flex-shrink: 0;
+    transition: box-shadow 0.2s;
+    position: relative;
+  }
+
+  .column.drag-over {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), var(--shadow);
+  }
+
+  .col-header {
+    padding: 14px 14px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .col-color {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .col-name {
+    flex: 1;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    cursor: text;
+    outline: none;
+    background: transparent;
+    border: none;
+    border-radius: 3px;
+    padding: 2px 4px;
+    margin-left: -4px;
+    transition: background 0.15s;
+  }
+
+  .col-name:focus { background: var(--surface2); }
+
+  .col-count {
+    background: var(--surface3);
+    color: var(--text3);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 20px;
+  }
+
+  .col-menu-btn {
+    background: transparent;
+    border: none;
+    color: var(--text3);
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-size: 18px;
+    line-height: 1;
+    transition: color 0.15s;
+  }
+
+  .col-menu-btn:hover { color: var(--text); }
+
+  .cards-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 10px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--surface3) transparent;
+    min-height: 4px;
+  }
+
+  /* CARD */
+  .card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    margin-bottom: 8px;
+    cursor: grab;
+    transition: all 0.15s;
+    position: relative;
+    user-select: none;
+  }
+
+  .card:hover {
+    border-color: var(--border2);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+    transform: translateY(-1px);
+  }
+
+  .card:active { cursor: grabbing; }
+
+  .card.dragging {
+    opacity: 0.35;
+    transform: scale(0.97);
+  }
+
+  .card.drag-ghost {
+    opacity: 1 !important;
+    transform: rotate(2deg) scale(1.02);
+    box-shadow: var(--shadow-drag);
+    border-color: var(--accent);
+    cursor: grabbing;
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+  }
+
+  .card-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.4;
+    margin-bottom: 8px;
+  }
+
+  .card-labels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+
+  .label {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 20px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+  }
+
+  .label-red { background: rgba(239,68,68,0.15); color: #fc8888; }
+  .label-green { background: rgba(34,197,94,0.15); color: #4ade80; }
+  .label-blue { background: rgba(59,130,246,0.15); color: #60a5fa; }
+  .label-amber { background: rgba(245,158,11,0.15); color: #fbbf24; }
+  .label-pink { background: rgba(236,72,153,0.15); color: #f472b6; }
+  .label-purple { background: rgba(108,99,255,0.15); color: #a5a0ff; }
+
+  .card-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .card-due {
+    font-size: 11px;
+    color: var(--text3);
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .card-due.overdue { color: var(--red); }
+  .card-due.soon { color: var(--amber); }
+
+  .card-assignee {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-size: 9px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    color: white;
+  }
+
+  .card-edit-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: var(--surface3);
+    border: none;
+    color: var(--text2);
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s;
+  }
+
+  .card:hover .card-edit-btn { display: flex; }
+  .card-edit-btn:hover { background: var(--accent); color: white; }
+
+  .drop-indicator {
+    height: 3px;
+    background: var(--accent);
+    border-radius: 2px;
+    margin-bottom: 8px;
+    display: none;
+  }
+
+  .drop-indicator.show { display: block; }
+
+  .col-add-card {
+    padding: 10px;
+    flex-shrink: 0;
+  }
+
+  .add-card-btn {
+    width: 100%;
+    padding: 8px;
+    background: transparent;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text3);
+    font-size: 13px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s;
+  }
+
+  .add-card-btn:hover { border-color: var(--accent); color: var(--text2); }
+
+  /* ADD COLUMN */
+  .add-column {
+    width: 280px;
+    flex-shrink: 0;
+  }
+
+  .add-col-btn {
+    width: 100%;
+    padding: 12px;
+    background: transparent;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    color: var(--text3);
+    font-size: 13px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s;
+  }
+
+  .add-col-btn:hover { border-color: var(--accent); color: var(--text2); }
+
+  .add-col-form {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 12px;
+    display: none;
+  }
+
+  .add-col-form.show { display: block; }
+
+  .add-col-form input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 13px;
+    padding: 8px 10px;
+    outline: none;
+    margin-bottom: 8px;
+    transition: border-color 0.15s;
+  }
+
+  .add-col-form input:focus { border-color: var(--accent); }
+
+  .form-actions { display: flex; gap: 6px; }
+
+  .btn-primary {
+    background: var(--accent);
+    border: none;
+    border-radius: var(--radius-sm);
+    color: white;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 14px;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+
+  .btn-primary:hover { opacity: 0.85; }
+
+  .btn-ghost {
+    background: transparent;
+    border: none;
+    color: var(--text2);
+    font-size: 13px;
+    padding: 7px 10px;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    transition: background 0.15s;
+  }
+
+  .btn-ghost:hover { background: var(--surface2); }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+
+  .modal-overlay.show { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 520px;
+    max-height: 85vh;
+    overflow-y: auto;
+    transform: translateY(8px);
+    transition: transform 0.2s;
+  }
+
+  .modal-overlay.show .modal { transform: translateY(0); }
+
+  .modal-header {
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .modal-title { font-size: 16px; font-weight: 700; }
+
+  .modal-close {
+    background: transparent;
+    border: none;
+    color: var(--text3);
+    font-size: 20px;
+    cursor: pointer;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    transition: background 0.15s;
+  }
+
+  .modal-close:hover { background: var(--surface2); color: var(--text); }
+
+  .modal-body { padding: 20px; }
+
+  .form-group { margin-bottom: 16px; }
+
+  .form-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text2);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .form-group input,
+  .form-group textarea,
+  .form-group select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 14px;
+    padding: 10px 12px;
+    outline: none;
+    font-family: inherit;
+    transition: border-color 0.15s;
+  }
+
+  .form-group textarea { min-height: 80px; resize: vertical; line-height: 1.5; }
+
+  .form-group input:focus,
+  .form-group textarea:focus,
+  .form-group select:focus { border-color: var(--accent); }
+
+  .form-group select option { background: var(--surface); }
+
+  .label-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .label-option {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all 0.15s;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .label-option.selected { border-color: white; }
+
+  .modal-footer {
+    padding: 16px 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .btn-danger {
+    background: transparent;
+    border: none;
+    color: var(--red);
+    font-size: 13px;
+    cursor: pointer;
+    padding: 7px 10px;
+    border-radius: var(--radius-sm);
+    transition: background 0.15s;
+  }
+
+  .btn-danger:hover { background: rgba(239,68,68,0.1); }
+
+  /* ACTIVITY */
+  .activity-log {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .activity-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+  }
+
+  .activity-item {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: var(--text2);
+  }
+
+  .activity-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+    margin-top: 4px;
+  }
+
+  /* BOARD EMPTY */
+  .board-empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text3);
+    font-size: 14px;
+    min-height: 200px;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* MOBILE */
+  @media (max-width: 640px) {
+    .board-area { padding: 12px; }
+    .column { width: 260px; }
+    .add-column { width: 260px; }
+    header { padding: 0 12px; }
+    .logout-btn span { display: none; }
+  }
+
+  /* INLINE FORM */
+  .card-form {
+    background: var(--surface2);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    padding: 10px;
+    margin-bottom: 8px;
+  }
+
+  .card-form textarea {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 13px;
+    font-family: inherit;
+    resize: none;
+    outline: none;
+    line-height: 1.4;
+    min-height: 60px;
+  }
+
+  .card-form-actions { display: flex; gap: 6px; margin-top: 6px; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 4px; }
+
+  /* COLUMN COLOR PICKER */
+  .col-colors { display: flex; gap: 8px; flex-wrap: wrap; }
+  .col-color-opt {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: border-color 0.15s;
+  }
+  .col-color-opt.selected { border-color: white; }
+</style>
+</head>
+<body>
+
+<!-- AUTH -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M3 5h4v14H3V5zm7 0h4v9h-4V5zm7 0h4v5h-4V5z"/></svg>
+      </div>
+      <div class="auth-logo-text">TaskFlow</div>
+    </div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuthTab('login')">Giriş Yap</button>
+      <button class="auth-tab" onclick="switchAuthTab('register')">Kayıt Ol</button>
+    </div>
+    <div id="login-form">
+      <div class="auth-field">
+        <label>E-posta</label>
+        <input type="email" id="login-email" placeholder="ornek@mail.com" value="demo@taskflow.dev">
+      </div>
+      <div class="auth-field">
+        <label>Şifre</label>
+        <input type="password" id="login-pass" placeholder="••••••••" value="123456">
+      </div>
+      <button class="auth-btn" onclick="login()">Giriş Yap</button>
+    </div>
+    <div id="register-form" style="display:none">
+      <div class="auth-field">
+        <label>Ad Soyad</label>
+        <input type="text" id="reg-name" placeholder="Adınız">
+      </div>
+      <div class="auth-field">
+        <label>E-posta</label>
+        <input type="email" id="reg-email" placeholder="ornek@mail.com">
+      </div>
+      <div class="auth-field">
+        <label>Şifre</label>
+        <input type="password" id="reg-pass" placeholder="En az 6 karakter">
+      </div>
+      <button class="auth-btn" onclick="register()">Hesap Oluştur</button>
+    </div>
+    <div id="auth-error" class="auth-error"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <header>
+    <div class="header-logo">
+      <div class="logo-dot"></div>
+      TaskFlow
+    </div>
+    <div class="board-tabs" id="board-tabs"></div>
+    <button class="add-board-btn" onclick="addBoard()">+ Yeni Board</button>
+    <div class="header-user">
+      <div class="user-avatar" id="user-avatar">?</div>
+      <button class="logout-btn" onclick="logout()"><span>Çıkış</span> ×</button>
+    </div>
+  </header>
+  <div class="board-area">
+    <div class="board-inner" id="board-inner"></div>
+  </div>
+</div>
+
+<!-- CARD MODAL -->
+<div class="modal-overlay" id="card-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title-label">Kart Düzenle</div>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Başlık</label>
+        <input type="text" id="card-title-input" placeholder="Görev başlığı...">
+      </div>
+      <div class="form-group">
+        <label>Açıklama</label>
+        <textarea id="card-desc-input" placeholder="Detaylar, kabul kriterleri..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Etiketler</label>
+        <div class="label-picker" id="label-picker"></div>
+      </div>
+      <div class="form-group">
+        <label>Son Tarih</label>
+        <input type="date" id="card-due-input">
+      </div>
+      <div class="form-group">
+        <label>Sorumlu</label>
+        <input type="text" id="card-assignee-input" placeholder="İsim...">
+      </div>
+      <div class="activity-log" id="card-activity" style="display:none">
+        <div class="activity-title">Aktivite Geçmişi</div>
+        <div id="activity-list"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-danger" id="delete-card-btn" onclick="deleteCard()">Sil</button>
+      <div style="display:flex;gap:8px">
+        <button class="btn-ghost" onclick="closeModal()">İptal</button>
+        <button class="btn-primary" onclick="saveCard()">Kaydet</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────
+let state = {
+  users: [],
+  currentUser: null,
+  boards: [],
+  activeBoardId: null
+};
+
+const LABEL_TYPES = [
+  { id: 'red', name: 'Acil', cls: 'label-red' },
+  { id: 'green', name: 'Tamamlandı', cls: 'label-green' },
+  { id: 'blue', name: 'Araştırma', cls: 'label-blue' },
+  { id: 'amber', name: 'Devam', cls: 'label-amber' },
+  { id: 'pink', name: 'Tasarım', cls: 'label-pink' },
+  { id: 'purple', name: 'Geliştirme', cls: 'label-purple' }
+];
+
+const COL_COLORS = ['#6c63ff','#22c55e','#f59e0b','#ef4444','#3b82f6','#ec4899','#8b5cf6','#06b6d4'];
+
+// ─── PERSISTENCE ─────────────────────────────────────────────────
+function save() {
+  localStorage.setItem('taskflow_state', JSON.stringify({
+    users: state.users,
+    boards: state.boards
+  }));
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem('taskflow_state');
+    if (raw) {
+      const d = JSON.parse(raw);
+      state.users = d.users || [];
+      state.boards = d.boards || [];
+    }
+  } catch(e) {}
+}
+
+// ─── ID ──────────────────────────────────────────────────────────
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+// ─── AUTH ────────────────────────────────────────────────────────
+function switchAuthTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.auth-tab')[tab === 'login' ? 0 : 1].classList.add('active');
+  document.getElementById('login-form').style.display = tab === 'login' ? '' : 'none';
+  document.getElementById('register-form').style.display = tab === 'register' ? '' : 'none';
+  document.getElementById('auth-error').textContent = '';
+}
+
+function login() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass = document.getElementById('login-pass').value;
+  const user = state.users.find(u => u.email === email && u.pass === pass);
+  if (!user) { document.getElementById('auth-error').textContent = 'E-posta veya şifre hatalı.'; return; }
+  state.currentUser = user;
+  enterApp();
+}
+
+function register() {
+  const name = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const pass = document.getElementById('reg-pass').value;
+  if (!name || !email || !pass) { document.getElementById('auth-error').textContent = 'Tüm alanları doldurun.'; return; }
+  if (pass.length < 6) { document.getElementById('auth-error').textContent = 'Şifre en az 6 karakter olmalı.'; return; }
+  if (state.users.find(u => u.email === email)) { document.getElementById('auth-error').textContent = 'Bu e-posta zaten kayıtlı.'; return; }
+  const user = { id: uid(), name, email, pass };
+  state.users.push(user);
+  state.currentUser = user;
+  // Demo board oluştur
+  createDemoBoard(user);
+  save();
+  enterApp();
+}
+
+function logout() {
+  state.currentUser = null;
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+}
+
+function enterApp() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  const initials = state.currentUser.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2);
+  document.getElementById('user-avatar').textContent = initials;
+
+  // Kullanıcıya ait board'ları bul
+  const myBoards = state.boards.filter(b => b.ownerId === state.currentUser.id);
+  if (myBoards.length === 0) {
+    createDemoBoard(state.currentUser);
+    save();
+  }
+  const firstBoard = state.boards.filter(b => b.ownerId === state.currentUser.id)[0];
+  state.activeBoardId = firstBoard.id;
+  renderAll();
+}
+
+function createDemoBoard(user) {
+  const boardId = uid();
+  const cols = [
+    { id: uid(), boardId, name: 'Yapılacak', color: '#6c63ff', order: 0, cards: [
+      { id: uid(), title: 'Kullanıcı girişi tasarımını yap', desc: 'Login ve register ekranı, form validasyonu dahil.', labels: ['blue','purple'], due: '', assignee: user.name, activity: [] },
+      { id: uid(), title: 'API endpoint dökümanı oku', desc: '', labels: ['amber'], due: '', assignee: '', activity: [] },
+      { id: uid(), title: 'Mobil responsive test', desc: 'iPhone 14 ve Android cihazlarda test et.', labels: ['red'], due: '', assignee: '', activity: [] }
+    ]},
+    { id: uid(), boardId, name: 'Devam Ediyor', color: '#f59e0b', order: 1, cards: [
+      { id: uid(), title: 'Drag & drop implementasyonu', desc: 'dnd-kit kullanarak sütunlar arası kart taşıma.', labels: ['purple'], due: '', assignee: user.name, activity: [] },
+      { id: uid(), title: 'localStorage sıralama mantığı', desc: 'Kartların sırası sayfa yenilemede korunsun.', labels: ['green'], due: '', assignee: '', activity: [] }
+    ]},
+    { id: uid(), boardId, name: 'İnceleme', color: '#3b82f6', order: 2, cards: [
+      { id: uid(), title: 'Board oluşturma akışı', desc: '', labels: [], due: '', assignee: '', activity: [] }
+    ]},
+    { id: uid(), boardId, name: 'Tamamlandı', color: '#22c55e', order: 3, cards: [
+      { id: uid(), title: 'Proje kurulumu', desc: 'Next.js + Tailwind başlangıç ayarları.', labels: ['green'], due: '', assignee: user.name, activity: [] }
+    ]}
+  ];
+  state.boards.push({ id: boardId, name: 'TaskFlow Demo', ownerId: user.id, columns: cols });
+}
+
+function addBoard() {
+  const name = prompt('Board adı:');
+  if (!name) return;
+  const boardId = uid();
+  state.boards.push({
+    id: boardId,
+    name,
+    ownerId: state.currentUser.id,
+    columns: [
+      { id: uid(), boardId, name: 'Yapılacak', color: '#6c63ff', order: 0, cards: [] },
+      { id: uid(), boardId, name: 'Devam Ediyor', color: '#f59e0b', order: 1, cards: [] },
+      { id: uid(), boardId, name: 'Tamamlandı', color: '#22c55e', order: 2, cards: [] }
+    ]
+  });
+  state.activeBoardId = boardId;
+  save();
+  renderAll();
+}
+
+// ─── RENDER ──────────────────────────────────────────────────────
+function renderAll() {
+  renderBoardTabs();
+  renderBoard();
+}
+
+function renderBoardTabs() {
+  const myBoards = state.boards.filter(b => b.ownerId === state.currentUser.id);
+  const el = document.getElementById('board-tabs');
+  el.innerHTML = '';
+  myBoards.forEach(b => {
+    const btn = document.createElement('button');
+    btn.className = 'board-tab' + (b.id === state.activeBoardId ? ' active' : '');
+    btn.textContent = b.name;
+    btn.onclick = () => { state.activeBoardId = b.id; renderAll(); };
+    el.appendChild(btn);
+  });
+}
+
+function getActiveBoard() {
+  return state.boards.find(b => b.id === state.activeBoardId);
+}
+
+function renderBoard() {
+  const board = getActiveBoard();
+  const container = document.getElementById('board-inner');
+  container.innerHTML = '';
+
+  if (!board) {
+    container.innerHTML = '<div class="board-empty">Board bulunamadı.</div>';
+    return;
+  }
+
+  const cols = [...board.columns].sort((a, b) => a.order - b.order);
+
+  cols.forEach(col => {
+    container.appendChild(buildColumn(col));
+  });
+
+  // Add column
+  const addColEl = document.createElement('div');
+  addColEl.className = 'add-column';
+  addColEl.innerHTML = `
+    <button class="add-col-btn" onclick="showAddColForm(this)">+ Sütun Ekle</button>
+    <div class="add-col-form">
+      <input type="text" placeholder="Sütun adı...">
+      <div class="form-actions">
+        <button class="btn-primary" onclick="addColumn(this)">Ekle</button>
+        <button class="btn-ghost" onclick="hideAddColForm(this)">İptal</button>
+      </div>
+    </div>
+  `;
+  container.appendChild(addColEl);
+
+  setupDrag();
+}
+
+function buildColumn(col) {
+  const div = document.createElement('div');
+  div.className = 'column';
+  div.dataset.colId = col.id;
+
+  const cards = col.cards || [];
+  const cardHTML = cards.map(card => buildCardHTML(card)).join('');
+
+  div.innerHTML = `
+    <div class="col-header">
+      <div class="col-color" style="background:${col.color}"></div>
+      <div class="col-name" contenteditable="true" onblur="renameColumn('${col.id}', this.textContent)">${esc(col.name)}</div>
+      <span class="col-count">${cards.length}</span>
+      <button class="col-menu-btn" onclick="deleteColumn('${col.id}')" title="Sütunu sil">⋯</button>
+    </div>
+    <div class="cards-list" id="col-${col.id}">
+      ${cardHTML}
+    </div>
+    <div class="col-add-card">
+      <button class="add-card-btn" onclick="showInlineCardForm('${col.id}')">+ Kart ekle</button>
+    </div>
+  `;
+
+  return div;
+}
+
+function buildCardHTML(card) {
+  const labelsHTML = (card.labels || []).map(l => {
+    const lt = LABEL_TYPES.find(x => x.id === l);
+    return lt ? `<span class="label ${lt.cls}">${lt.name}</span>` : '';
+  }).join('');
+
+  let dueHTML = '';
+  if (card.due) {
+    const dueDate = new Date(card.due);
+    const now = new Date();
+    const diff = (dueDate - now) / 86400000;
+    let cls = '';
+    if (diff < 0) cls = 'overdue';
+    else if (diff < 3) cls = 'soon';
+    dueHTML = `<span class="card-due ${cls}">📅 ${card.due}</span>`;
+  }
+
+  const assigneeHTML = card.assignee
+    ? `<div class="card-assignee" style="background:${strColor(card.assignee)}">${card.assignee.charAt(0).toUpperCase()}</div>`
+    : '';
+
+  return `
+    <div class="card" data-card-id="${card.id}" draggable="true">
+      <button class="card-edit-btn" onclick="openModal('${card.id}')">✎</button>
+      <div class="card-title" ondblclick="openModal('${card.id}')">${esc(card.title)}</div>
+      ${labelsHTML.length ? `<div class="card-labels">${labelsHTML}</div>` : ''}
+      ${dueHTML || assigneeHTML ? `<div class="card-meta">${dueHTML}${assigneeHTML}</div>` : ''}
+    </div>
+  `;
+}
+
+// ─── COLUMNS ─────────────────────────────────────────────────────
+function showAddColForm(btn) {
+  const form = btn.nextElementSibling;
+  btn.style.display = 'none';
+  form.classList.add('show');
+  form.querySelector('input').focus();
+}
+
+function hideAddColForm(btn) {
+  const form = btn.closest('.add-col-form');
+  const wrapper = form.parentElement;
+  form.classList.remove('show');
+  wrapper.querySelector('.add-col-btn').style.display = '';
+  form.querySelector('input').value = '';
+}
+
+function addColumn(btn) {
+  const form = btn.closest('.add-col-form');
+  const name = form.querySelector('input').value.trim();
+  if (!name) return;
+  const board = getActiveBoard();
+  const maxOrder = board.columns.reduce((m, c) => Math.max(m, c.order), -1);
+  const col = {
+    id: uid(),
+    boardId: board.id,
+    name,
+    color: COL_COLORS[board.columns.length % COL_COLORS.length],
+    order: maxOrder + 1,
+    cards: []
+  };
+  board.columns.push(col);
+  save();
+  renderAll();
+}
+
+function renameColumn(colId, name) {
+  const board = getActiveBoard();
+  const col = board.columns.find(c => c.id === colId);
+  if (col) col.name = name.trim() || col.name;
+  save();
+}
+
+function deleteColumn(colId) {
+  if (!confirm('Bu sütunu ve içindeki kartları silmek istiyor musunuz?')) return;
+  const board = getActiveBoard();
+  board.columns = board.columns.filter(c => c.id !== colId);
+  save();
+  renderAll();
+}
+
+// ─── INLINE CARD FORM ────────────────────────────────────────────
+function showInlineCardForm(colId) {
+  const list = document.getElementById('col-' + colId);
+  if (list.querySelector('.card-form')) return;
+
+  const form = document.createElement('div');
+  form.className = 'card-form';
+  form.innerHTML = `
+    <textarea placeholder="Kart başlığı..." rows="2"></textarea>
+    <div class="card-form-actions">
+      <button class="btn-primary" onclick="addCardInline('${colId}', this)">Ekle</button>
+      <button class="btn-ghost" onclick="this.closest('.card-form').remove()">İptal</button>
+    </div>
+  `;
+  list.insertBefore(form, list.firstChild);
+  form.querySelector('textarea').focus();
+
+  form.querySelector('textarea').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      addCardInline(colId, form.querySelector('.btn-primary'));
+    }
+    if (e.key === 'Escape') form.remove();
+  });
+}
+
+function addCardInline(colId, btn) {
+  const form = btn.closest('.card-form');
+  const title = form.querySelector('textarea').value.trim();
+  if (!title) return;
+
+  const board = getActiveBoard();
+  const col = board.columns.find(c => c.id === colId);
+  const card = { id: uid(), title, desc: '', labels: [], due: '', assignee: '', activity: [{
+    time: new Date().toISOString(),
+    text: 'Kart oluşturuldu'
+  }] };
+  col.cards.push(card);
+  save();
+  form.remove();
+  rerenderColumn(col);
+}
+
+function rerenderColumn(col) {
+  const el = document.querySelector(`[data-col-id="${col.id}"]`);
+  if (el) {
+    const newEl = buildColumn(col);
+    el.replaceWith(newEl);
+    setupDrag();
+  }
+}
+
+// ─── MODAL ───────────────────────────────────────────────────────
+let editingCardId = null;
+
+function findCard(cardId) {
+  const board = getActiveBoard();
+  for (const col of board.columns) {
+    const card = col.cards.find(c => c.id === cardId);
+    if (card) return { card, col };
+  }
+  return null;
+}
+
+function openModal(cardId) {
+  const found = findCard(cardId);
+  if (!found) return;
+  const { card } = found;
+  editingCardId = cardId;
+
+  document.getElementById('card-title-input').value = card.title;
+  document.getElementById('card-desc-input').value = card.desc || '';
+  document.getElementById('card-due-input').value = card.due || '';
+  document.getElementById('card-assignee-input').value = card.assignee || '';
+
+  // Labels
+  const picker = document.getElementById('label-picker');
+  picker.innerHTML = LABEL_TYPES.map(l => `
+    <span class="label-option ${l.cls} ${(card.labels || []).includes(l.id) ? 'selected' : ''}"
+      onclick="toggleLabel('${l.id}', this)">${l.name}</span>
+  `).join('');
+
+  // Activity
+  const activity = card.activity || [];
+  if (activity.length > 0) {
+    document.getElementById('card-activity').style.display = '';
+    document.getElementById('activity-list').innerHTML = activity.slice().reverse().slice(0,8).map(a => `
+      <div class="activity-item">
+        <div class="activity-dot"></div>
+        <div>${a.text} <span style="color:var(--text3);font-size:11px">${formatTime(a.time)}</span></div>
+      </div>
+    `).join('');
+  } else {
+    document.getElementById('card-activity').style.display = 'none';
+  }
+
+  document.getElementById('card-modal').classList.add('show');
+  setTimeout(() => document.getElementById('card-title-input').focus(), 50);
+}
+
+function closeModal() {
+  document.getElementById('card-modal').classList.remove('show');
+  editingCardId = null;
+}
+
+function toggleLabel(labelId, el) {
+  el.classList.toggle('selected');
+}
+
+function saveCard() {
+  if (!editingCardId) return;
+  const found = findCard(editingCardId);
+  if (!found) return;
+  const { card, col } = found;
+
+  const newTitle = document.getElementById('card-title-input').value.trim();
+  if (!newTitle) return;
+
+  const selectedLabels = [...document.querySelectorAll('.label-option.selected')].map(el => {
+    const lt = LABEL_TYPES.find(l => el.classList.contains(l.cls));
+    return lt ? lt.id : null;
+  }).filter(Boolean);
+
+  // Log column move kalıyor, başlık değişimi logla
+  if (card.title !== newTitle) {
+    (card.activity || (card.activity = [])).push({ time: new Date().toISOString(), text: `Başlık güncellendi: "${newTitle}"` });
+  }
+
+  card.title = newTitle;
+  card.desc = document.getElementById('card-desc-input').value;
+  card.due = document.getElementById('card-due-input').value;
+  card.assignee = document.getElementById('card-assignee-input').value.trim();
+  card.labels = selectedLabels;
+
+  save();
+  rerenderColumn(col);
+  closeModal();
+}
+
+function deleteCard() {
+  if (!editingCardId) return;
+  if (!confirm('Bu kartı silmek istiyor musunuz?')) return;
+  const board = getActiveBoard();
+  for (const col of board.columns) {
+    const idx = col.cards.findIndex(c => c.id === editingCardId);
+    if (idx > -1) {
+      col.cards.splice(idx, 1);
+      save();
+      renderAll();
+      closeModal();
+      return;
+    }
+  }
+}
+
+document.getElementById('card-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('card-modal')) closeModal();
+});
+
+// ─── DRAG & DROP ─────────────────────────────────────────────────
+// Native HTML5 drag + touch desteği
+let dragCardId = null;
+let dragSourceColId = null;
+let ghostEl = null;
+let touchStarted = false;
+
+function setupDrag() {
+  document.querySelectorAll('.card').forEach(card => {
+    card.addEventListener('dragstart', onDragStart);
+    card.addEventListener('dragend', onDragEnd);
+    card.addEventListener('touchstart', onTouchStart, { passive: false });
+    card.addEventListener('touchmove', onTouchMove, { passive: false });
+    card.addEventListener('touchend', onTouchEnd);
+  });
+
+  document.querySelectorAll('.cards-list').forEach(list => {
+    list.addEventListener('dragover', onDragOver);
+    list.addEventListener('drop', onDrop);
+    list.addEventListener('dragenter', onDragEnter);
+    list.addEventListener('dragleave', onDragLeave);
+  });
+}
+
+function onDragStart(e) {
+  const card = e.currentTarget;
+  dragCardId = card.dataset.cardId;
+  dragSourceColId = card.closest('.column').dataset.colId;
+  e.dataTransfer.effectAllowed = 'move';
+  setTimeout(() => card.classList.add('dragging'), 0);
+}
+
+function onDragEnd(e) {
+  e.currentTarget.classList.remove('dragging');
+  document.querySelectorAll('.column').forEach(c => c.classList.remove('drag-over'));
+  document.querySelectorAll('.drop-indicator').forEach(d => d.remove());
+}
+
+function onDragEnter(e) {
+  e.preventDefault();
+  const col = e.currentTarget.closest('.column');
+  col.classList.add('drag-over');
+}
+
+function onDragLeave(e) {
+  const list = e.currentTarget;
+  if (!list.contains(e.relatedTarget)) {
+    list.closest('.column').classList.remove('drag-over');
+  }
+}
+
+function onDragOver(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+}
+
+function onDrop(e) {
+  e.preventDefault();
+  const targetList = e.currentTarget;
+  const targetColEl = targetList.closest('.column');
+  targetColEl.classList.remove('drag-over');
+
+  const targetColId = targetColEl.dataset.colId;
+  if (!dragCardId) return;
+
+  const board = getActiveBoard();
+  const sourceCol = board.columns.find(c => c.id === dragSourceColId);
+  const targetCol = board.columns.find(c => c.id === targetColId);
+
+  if (!sourceCol || !targetCol) return;
+
+  const cardIdx = sourceCol.cards.findIndex(c => c.id === dragCardId);
+  if (cardIdx === -1) return;
+
+  const [card] = sourceCol.cards.splice(cardIdx, 1);
+
+  // Hangi kartın üstüne bırakıldı?
+  const afterCard = getCardAfterDrop(e, targetList);
+
+  if (!card.activity) card.activity = [];
+  if (sourceCol.id !== targetCol.id) {
+    card.activity.push({
+      time: new Date().toISOString(),
+      text: `"${sourceCol.name}" → "${targetCol.name}" taşındı`
+    });
+  }
+
+  if (afterCard) {
+    const afterIdx = targetCol.cards.findIndex(c => c.id === afterCard.dataset.cardId);
+    targetCol.cards.splice(afterIdx, 0, card);
+  } else {
+    targetCol.cards.push(card);
+  }
+
+  save();
+  renderAll();
+  dragCardId = null;
+  dragSourceColId = null;
+}
+
+function getCardAfterDrop(e, list) {
+  const cards = [...list.querySelectorAll('.card:not(.dragging)')];
+  return cards.find(card => {
+    const box = card.getBoundingClientRect();
+    return e.clientY < box.top + box.height / 2;
+  }) || null;
+}
+
+// ─── TOUCH DRAG ──────────────────────────────────────────────────
+let touchCard = null;
+let touchOffsetX = 0;
+let touchOffsetY = 0;
+
+function onTouchStart(e) {
+  const card = e.currentTarget;
+  const touch = e.touches[0];
+  touchCard = card;
+  dragCardId = card.dataset.cardId;
+  dragSourceColId = card.closest('.column').dataset.colId;
+
+  const rect = card.getBoundingClientRect();
+  touchOffsetX = touch.clientX - rect.left;
+  touchOffsetY = touch.clientY - rect.top;
+}
+
+function onTouchMove(e) {
+  if (!touchCard) return;
+  e.preventDefault();
+  const touch = e.touches[0];
+
+  if (!ghostEl) {
+    ghostEl = touchCard.cloneNode(true);
+    ghostEl.className += ' drag-ghost';
+    ghostEl.style.width = touchCard.offsetWidth + 'px';
+    document.body.appendChild(ghostEl);
+    touchCard.style.opacity = '0.35';
+  }
+
+  ghostEl.style.left = (touch.clientX - touchOffsetX) + 'px';
+  ghostEl.style.top = (touch.clientY - touchOffsetY) + 'px';
+
+  // highlight column under touch
+  document.querySelectorAll('.column').forEach(c => c.classList.remove('drag-over'));
+  const el = document.elementFromPoint(touch.clientX, touch.clientY);
+  if (el) {
+    const col = el.closest('.column');
+    if (col) col.classList.add('drag-over');
+  }
+}
+
+function onTouchEnd(e) {
+  if (!touchCard) return;
+  const touch = e.changedTouches[0];
+
+  if (ghostEl) {
+    ghostEl.remove();
+    ghostEl = null;
+  }
+  touchCard.style.opacity = '';
+  document.querySelectorAll('.column').forEach(c => c.classList.remove('drag-over'));
+
+  const el = document.elementFromPoint(touch.clientX, touch.clientY);
+  if (!el) { touchCard = null; return; }
+
+  const targetColEl = el.closest('.column');
+  if (!targetColEl) { touchCard = null; return; }
+
+  const targetColId = targetColEl.dataset.colId;
+  const board = getActiveBoard();
+  const sourceCol = board.columns.find(c => c.id === dragSourceColId);
+  const targetCol = board.columns.find(c => c.id === targetColId);
+  if (!sourceCol || !targetCol) { touchCard = null; return; }
+
+  const cardIdx = sourceCol.cards.findIndex(c => c.id === dragCardId);
+  if (cardIdx === -1) { touchCard = null; return; }
+
+  const [card] = sourceCol.cards.splice(cardIdx, 1);
+
+  if (!card.activity) card.activity = [];
+  if (sourceCol.id !== targetCol.id) {
+    card.activity.push({
+      time: new Date().toISOString(),
+      text: `"${sourceCol.name}" → "${targetCol.name}" taşındı`
+    });
+  }
+
+  targetCol.cards.push(card);
+  save();
+  renderAll();
+  touchCard = null;
+  dragCardId = null;
+}
+
+// ─── UTILS ───────────────────────────────────────────────────────
+function esc(s) {
+  return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function strColor(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) & 0xffffffff;
+  const hue = Math.abs(h) % 360;
+  return `hsl(${hue},55%,45%)`;
+}
+
+function formatTime(iso) {
+  const d = new Date(iso);
+  const now = new Date();
+  const diff = (now - d) / 60000;
+  if (diff < 1) return 'az önce';
+  if (diff < 60) return Math.floor(diff) + ' dk önce';
+  if (diff < 1440) return Math.floor(diff/60) + ' saat önce';
+  return d.toLocaleDateString('tr-TR');
+}
+
+// ─── INIT ────────────────────────────────────────────────────────
+load();
+
+// Demo kullanıcı yoksa oluştur
+if (!state.users.find(u => u.email === 'demo@taskflow.dev')) {
+  const demoUser = { id: uid(), name: 'Demo Kullanıcı', email: 'demo@taskflow.dev', pass: '123456' };
+  state.users.push(demoUser);
+  createDemoBoard(demoUser);
+  save();
+}
+</script>
+</body>
+</html>
